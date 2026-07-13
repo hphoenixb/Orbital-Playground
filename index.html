@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbital Mechanics Playground — Hunter Billie</title>
+  <meta name="description" content="An interactive playground for orbital mechanics: shape an orbit and watch Kepler's laws play out, then plan a Hohmann transfer with real delta-v math. Built by Hunter Billie." />
+  <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header>
+    <div class="wrap bar">
+      <div class="brand">
+        <svg class="dot" viewBox="0 0 64 64" aria-hidden="true">
+          <ellipse cx="32" cy="32" rx="24" ry="12" fill="none" stroke="#4FB6E8" stroke-width="3" transform="rotate(-25 32 32)"/>
+          <circle cx="32" cy="32" r="8" fill="#3E9AA8"/>
+          <circle cx="51" cy="22" r="3.6" fill="#E6B450"/>
+        </svg>
+        <b>Hunter Billie<span class="accent">.AE</span></b>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-tab="explorer" role="tab">Orbit Explorer</button>
+        <button class="tab" data-tab="hohmann" role="tab">Hohmann Transfer</button>
+      </nav>
+      <div class="tag">Two-body · Earth-centered</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ============ HERO ============ -->
+    <section class="hero">
+      <div class="kicker">Interactive Aerospace Sim</div>
+      <h1>Orbital Mechanics <span class="glow">Playground</span></h1>
+      <p id="hero-sub">Shape an orbit with the sliders and watch <b>Kepler's laws</b> play out in real time — the satellite speeds up at periapsis and slows at apoapsis, sweeping equal areas in equal times. Every readout is computed from real physics.</p>
+    </section>
+
+    <!-- ============ STAGE ============ -->
+    <section class="stage">
+      <!-- Canvas -->
+      <div class="panel">
+        <div class="panel-head">
+          <span id="canvas-title">Orbit Visualization</span>
+          <span class="live">Live</span>
+        </div>
+        <div class="canvas-shell">
+          <canvas id="sky"></canvas>
+          <div class="hint" id="hint">Drag the sliders →</div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <aside class="panel">
+        <div class="panel-head"><span>Controls</span><span id="ctl-mode">Explorer</span></div>
+
+        <!-- ---- EXPLORER CONTROLS ---- -->
+        <div class="controls" id="explorer-controls">
+          <div class="group">
+            <div class="label">Presets</div>
+            <div class="presets" id="ex-presets">
+              <button class="chip active" data-preset="iss">ISS · LEO</button>
+              <button class="chip" data-preset="gps">GPS · MEO</button>
+              <button class="chip" data-preset="geo">GEO</button>
+              <button class="chip" data-preset="molniya">Molniya</button>
+              <button class="chip" data-preset="moon">Moon</button>
+            </div>
+          </div>
+
+          <div class="group">
+            <div class="ctl">
+              <div class="row"><span class="name">Periapsis altitude</span><span class="val" id="ex-peri-val">418 km</span></div>
+              <input type="range" id="ex-peri" min="160" max="40000" step="10" value="418" />
+            </div>
+            <div class="ctl">
+              <div class="row"><span class="name">Eccentricity <em>(e)</em></span><span class="val" id="ex-ecc-val">0.000</span></div>
+              <input type="range" id="ex-ecc" min="0" max="0.9" step="0.005" value="0" />
+            </div>
+            <div class="ctl">
+              <div class="row"><span class="name">Animation speed</span><span class="val" id="ex-speed-val">1 orbit / 6s</span></div>
+              <input type="range" id="ex-speed" min="2" max="20" step="1" value="6" />
+            </div>
+          </div>
+
+          <div class="group">
+            <label class="ctl" style="flex-direction:row; align-items:center; gap:10px; cursor:pointer;">
+              <input type="checkbox" id="ex-sweep" checked style="accent-color:var(--gold); width:16px; height:16px;" />
+              <span class="name">Show equal-area sweep (Kepler's 2nd law)</span>
+            </label>
+          </div>
+
+          <div class="stats">
+            <div class="stat hl"><div class="k">Orbital period</div><div class="v" id="ex-period">—</div></div>
+            <div class="stat blue"><div class="k">Apoapsis alt</div><div class="v" id="ex-apo">—</div></div>
+            <div class="stat blue"><div class="k">Periapsis alt</div><div class="v" id="ex-peri-alt">—</div></div>
+            <div class="stat"><div class="k">Semi-major axis</div><div class="v" id="ex-sma">—</div></div>
+            <div class="stat green"><div class="k">Speed (now)</div><div class="v" id="ex-vnow">—</div></div>
+            <div class="stat"><div class="k">Speed range</div><div class="v" id="ex-vrange">—</div></div>
+          </div>
+        </div>
+
+        <!-- ---- HOHMANN CONTROLS ---- -->
+        <div class="controls" id="hohmann-controls" hidden>
+          <div class="group">
+            <div class="label">Quick transfers</div>
+            <div class="presets" id="ho-presets">
+              <button class="chip active" data-preset="leo-geo">LEO → GEO</button>
+              <button class="chip" data-preset="iss-gps">ISS → GPS</button>
+              <button class="chip" data-preset="leo-moon">LEO → Moon</button>
+            </div>
+          </div>
+
+          <div class="group">
+            <div class="ctl">
+              <div class="row"><span class="name">Start orbit altitude</span><span class="val" id="ho-r1-val">400 km</span></div>
+              <input type="range" id="ho-r1" min="200" max="35786" step="10" value="400" />
+            </div>
+            <div class="ctl">
+              <div class="row"><span class="name">Target orbit altitude</span><span class="val" id="ho-r2-val">35,786 km</span></div>
+              <input type="range" id="ho-r2" min="200" max="384400" step="50" value="35786" />
+            </div>
+            <div class="ctl">
+              <div class="row"><span class="name">Animation speed</span><span class="val" id="ho-speed-val">Normal</span></div>
+              <input type="range" id="ho-speed" min="3" max="14" step="1" value="8" />
+            </div>
+          </div>
+
+          <div class="btns">
+            <button class="btn primary" id="ho-launch">Launch transfer ▶</button>
+            <button class="btn" id="ho-reset">Reset</button>
+          </div>
+
+          <div class="stats">
+            <div class="stat orange"><div class="k">Burn 1 · Δv</div><div class="v" id="ho-dv1">—</div></div>
+            <div class="stat orange"><div class="k">Burn 2 · Δv</div><div class="v" id="ho-dv2">—</div></div>
+            <div class="stat hl"><div class="k">Total Δv</div><div class="v" id="ho-dvt">—</div></div>
+            <div class="stat blue"><div class="k">Transfer time</div><div class="v" id="ho-time">—</div></div>
+          </div>
+
+          <div class="legend">
+            <span><i style="background:var(--blue)"></i> Start orbit</span>
+            <span><i style="background:var(--green)"></i> Target orbit</span>
+            <span><i style="background:var(--orange)"></i> Transfer ellipse</span>
+          </div>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ============ NOTES ============ -->
+    <section class="notes">
+      <div class="panel">
+        <div class="cols">
+          <div>
+            <h3><span class="m">01 /</span> The physics behind it</h3>
+            <p>This is a real two-body model (a spacecraft around Earth), the same math used to plan actual missions — just rendered in 2D for clarity.</p>
+            <p><b>Vis-viva equation</b> — speed at any point in an orbit:</p>
+            <div class="eq">v = √( μ · (2/r − 1/a) )</div>
+            <p><b>Orbital period</b> (Kepler's 3rd law):</p>
+            <div class="eq">T = 2π · √( a³ / μ )</div>
+            <p>where <code>μ = 398,600 km³/s²</code> is Earth's gravitational parameter, <code>a</code> is the semi-major axis, and <code>r</code> is the current distance from Earth's center. Position over time comes from solving <b>Kepler's equation</b> (<code>M = E − e·sin E</code>) each frame.</p>
+          </div>
+          <div>
+            <h3><span class="m">02 /</span> What you're looking at</h3>
+            <p><b>Orbit Explorer</b> — Drag the periapsis altitude and eccentricity to reshape the orbit. Watch the satellite move fast near Earth (periapsis) and slow far away (apoapsis): that's Kepler's 2nd law. The gold wedge sweeps <b>equal areas in equal times</b>.</p>
+            <p><b>Hohmann Transfer</b> — The most fuel-efficient way to move between two circular orbits: one burn onto an elliptical transfer orbit, then a second burn to circularize. The Δv numbers are the real "fuel cost" engineers budget for a mission.</p>
+            <h3 style="margin-top:18px;"><span class="m">03 /</span> Honest limits</h3>
+            <p>2D and idealized: no inclination changes, no atmospheric drag, no <code>n-body</code> perturbations, instantaneous burns. Directionally correct and great for intuition — not a mission-planning tool.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap bar">
+      <span>Built by Hunter Billie · Aerospace Engineering</span>
+      <span>Public physics, own code · <a href="https://hunter-billie.netlify.app/" target="_blank" rel="noopener">portfolio ↗</a></span>
+    </div>
+  </footer>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
